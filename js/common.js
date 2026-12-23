@@ -43,18 +43,50 @@ function fwToast(msg, type = "info") {
   setTimeout(() => el.remove(), 3800);
 }
 
-function fwRequireAuth(allowedRoles = null) {
+function fwRoleDashboard(role) {
+  if (role === "ADMIN") return "admin-dashboard.html";
+  if (role === "ADVISOR") return "advisor-dashboard.html";
+  if (role === "USER") return "user-dashboard.html";
+  return "index.html";
+}
+
+function fwCurrentPageName() {
+  const path = window.location.pathname || "";
+  const parts = path.split("/");
+  return (parts[parts.length - 1] || "index.html").split("?")[0].split("#")[0].toLowerCase();
+}
+
+function fwGetActiveUser() {
   const db = fwLoadDB();
   const uid = fwGetSession();
   const user = uid ? fwGetUser(db, uid) : null;
-  if (!user || user.status !== "ACTIVE") {
+  if (!user || user.status !== "ACTIVE") return null;
+  return { db, user };
+}
+
+// Immediate auth gate for all protected pages (prevents any flash before redirect)
+(function fwImmediateAuthGate() {
+  const publicPages = new Set(["", "index.html", "login.html"]);
+  const page = fwCurrentPageName();
+  if (!publicPages.has(page)) {
+    const active = fwGetActiveUser();
+    if (!active) {
+      fwSetSession(null);
+      window.location.replace("login.html");
+    }
+  }
+})();
+
+function fwRequireAuth(allowedRoles = null) {
+  const active = fwGetActiveUser();
+  if (!active) {
     fwSetSession(null);
-    window.location.href = "login.html";
+    window.location.replace("login.html");
     return null;
   }
+  const { db, user } = active;
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    const dest = user.role === "ADMIN" ? "admin-dashboard.html" : user.role === "ADVISOR" ? "advisor-dashboard.html" : "user-dashboard.html";
-    window.location.href = dest;
+    window.location.replace(fwRoleDashboard(user.role));
     return null;
   }
   return { db, user };
@@ -112,10 +144,12 @@ function fwRenderSidebar(activePage, user, db) {
       </button>
     </div>`;
 
+  const homeHref = fwRoleDashboard(user.role);
+
   slot.innerHTML = `
     <!-- Desktop Sidebar -->
     <aside class="fw-sidebar d-none d-lg-flex">
-      <a class="fw-sidebar-brand" href="index.html">
+      <a class="fw-sidebar-brand" href="${homeHref}">
         <span class="fw-brand-mark sm">FW</span>
         <div>
           <div class="fw-bold fs-5 lh-1">FinWell</div>
@@ -128,7 +162,7 @@ function fwRenderSidebar(activePage, user, db) {
 
     <!-- Mobile Sticky Top Bar -->
     <div class="fw-mobile-bar d-flex d-lg-none justify-content-between align-items-center">
-      <a class="d-flex align-items-center gap-2 text-decoration-none text-white" href="index.html">
+      <a class="d-flex align-items-center gap-2 text-decoration-none text-white" href="${homeHref}">
         <span class="fw-brand-mark sm">FW</span>
         <div>
           <div class="fw-bold lh-1">FinWell</div>
@@ -153,7 +187,7 @@ function fwRenderSidebar(activePage, user, db) {
     <!-- Mobile Offcanvas Drawer -->
     <div class="offcanvas offcanvas-start fw-mobile-drawer d-lg-none" tabindex="-1" id="fwMobileDrawer" aria-labelledby="fwMobileDrawerLabel">
       <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
-        <a class="d-flex align-items-center gap-2 text-decoration-none text-white" href="index.html" id="fwMobileDrawerLabel">
+        <a class="d-flex align-items-center gap-2 text-decoration-none text-white" href="${homeHref}" id="fwMobileDrawerLabel">
           <span class="fw-brand-mark sm">FW</span>
           <div>
             <div class="fw-bold lh-1">FinWell</div>
@@ -782,5 +816,13 @@ function fwAnimateDashboardMetrics(root = document) {
 document.addEventListener("DOMContentLoaded", () => {
   if (window.AOS) {
     AOS.init({ duration: 650, once: true, offset: 40 });
+  }
+  // When logged in, route logo links on public pages (index.html / login.html) to the user's dashboard
+  const active = fwGetActiveUser();
+  if (active) {
+    const dest = fwRoleDashboard(active.user.role);
+    document.querySelectorAll('a.navbar-brand[href="index.html"], .auth-side a.d-inline-flex[href="index.html"]').forEach((a) => {
+      a.setAttribute("href", dest);
+    });
   }
 });
