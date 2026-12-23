@@ -817,12 +817,22 @@ document.addEventListener("DOMContentLoaded", () => {
   if (window.AOS) {
     AOS.init({ duration: 650, once: true, offset: 40 });
   }
-  // When logged in, route logo links on public pages (index.html / login.html) to the user's dashboard
+  // When logged in, route ALL logo links to the user's own dashboard
   const active = fwGetActiveUser();
   if (active) {
     const dest = fwRoleDashboard(active.user.role);
-    document.querySelectorAll('a.navbar-brand[href="index.html"], .auth-side a.d-inline-flex[href="index.html"]').forEach((a) => {
+    document.querySelectorAll('a.navbar-brand, a.fw-sidebar-brand, .auth-side a.d-inline-flex').forEach((a) => {
       a.setAttribute("href", dest);
     });
   }
+
+  // Click safety net: guarantee any logo click while logged in opens the role dashboard
+  document.addEventListener("click", (e) => {
+    const logoLink = e.target.closest('a.navbar-brand, a.fw-sidebar-brand, a#fwMobileDrawerLabel, .fw-mobile-bar > a, .auth-side a.d-inline-flex');
+    if (!logoLink) return;
+    const current = fwGetActiveUser();
+    if (!current) return;
+    e.preventDefault();
+    window.location.href = fwRoleDashboard(current.user.role);
+  });
 });
