@@ -56,3 +56,45 @@
   background: var(--fw-teal);
   color: #fff;
 }
+
+@media (max-width: 991.98px) {
+  .auth-bg {
+    padding: 18px 10px;
+    align-items: flex-start;
+  }
+  .auth-side,
+  .auth-form-pane {
+    padding: 28px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .auth-bg {
+    padding: 12px 6px;
+  }
+  .auth-wrapper-card {
+    border-radius: 16px;
+  }
+  .auth-side,
+  .auth-form-pane {
+    padding: 20px 16px;
+  }
+  .auth-switch {
+    display: flex !important;
+    width: 100%;
+  }
+  .auth-switch .nav-item {
+    flex: 1;
+  }
+  .auth-switch .nav-link {
+    width: 100%;
+    text-align: center;
+    padding: 8px 10px !important;
+    font-size: 0.88rem;
+  }
+  .auth-form-pane .btn-lg,
+  .auth-form-pane .form-control-lg {
+    font-size: 0.98rem;
+    padding: 0.6rem 0.85rem;
+  }
+}

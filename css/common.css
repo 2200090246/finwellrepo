@@ -20,12 +20,17 @@
 
 * { box-sizing: border-box; }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   background: var(--fw-bg);
   color: var(--fw-navy);
   min-height: 100vh;
-  overflow-x: hidden;
 }
 
 /* Keyframe Animations */
@@ -228,7 +233,54 @@ body {
 
 @media (max-width: 991.98px) {
   .fw-shell { flex-direction: column; }
-  .fw-sidebar { width: 100%; min-width: 100%; height: auto; position: static; }
-  .fw-nav { flex-direction: row; flex-wrap: wrap; }
-  .fw-topbar, .fw-content { padding: 16px; }
+  .fw-mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: linear-gradient(90deg, #0f172a 0%, #111c32 100%);
+    color: #fff;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.22);
+  }
+  .fw-mobile-drawer {
+    background: linear-gradient(180deg, #0f172a 0%, #111c32 100%);
+    color: #cbd5e1;
+    max-width: 290px;
+  }
+  .fw-mobile-drawer .fw-nav {
+    margin-top: 8px;
+  }
+  .fw-topbar {
+    position: static;
+    padding: 14px 16px;
+  }
+  .fw-topbar h4 {
+    font-size: 1.18rem;
+  }
+  .fw-content {
+    padding: 16px 14px 28px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .fw-toast-wrap {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+  .fw-toast {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    font-size: 0.85rem;
+    padding: 10px 14px;
+  }
+  .fw-topbar .btn,
+  .fw-card .modal-footer .btn {
+    font-size: 0.82rem;
+  }
+  .fw-card.p-4 {
+    padding: 1rem !important;
+  }
 }

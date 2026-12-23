@@ -12,22 +12,22 @@ document.addEventListener("DOMContentLoaded", () => {
   function addPlanItemRow(desc = "", dueDate = "", status = "PENDING") {
     const container = document.getElementById("plan-items-container");
     const row = document.createElement("div");
-    row.className = "row g-2 align-items-center plan-item-input-row";
+    row.className = "row g-2 align-items-center plan-item-input-row border rounded-3 p-2 bg-light";
     row.innerHTML = `
-      <div class="col-md-6">
+      <div class="col-12 col-md-6">
         <input type="text" class="form-control form-control-sm item-desc" placeholder="Action item description..." value="${fwEsc(desc)}" required />
       </div>
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <input type="date" class="form-control form-control-sm item-due" value="${fwEsc(dueDate || fwToday())}" />
       </div>
-      <div class="col-md-2">
+      <div class="col-4 col-md-2">
         <select class="form-select form-select-sm item-status">
           <option value="PENDING" ${status === "PENDING" ? "selected" : ""}>PENDING</option>
           <option value="DONE" ${status === "DONE" ? "selected" : ""}>DONE</option>
         </select>
       </div>
-      <div class="col-md-1 text-end">
-        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 remove-row-btn" title="Remove"><i class="bi bi-x-lg"></i></button>
+      <div class="col-2 col-md-1 text-end">
+        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 remove-row-btn" title="Remove"><i class="bi bi-x-lg"></i></button>
       </div>`;
     row.querySelector(".remove-row-btn").addEventListener("click", () => row.remove());
     container.appendChild(row);

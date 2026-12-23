@@ -104,5 +104,18 @@
   margin-top: 2px;
 }
 @media (max-width: 575.98px) {
-  .goal-stats-summary { flex-direction: column; }
+  .goal-stats-summary { flex-direction: column; width: 100%; }
+  .goal-stats-summary .row { width: 100%; }
+  .kpi-card { padding: 14px; }
+  .kpi-card .fs-4,
+  .kpi-card .fs-3 { font-size: 1.15rem !important; }
+  .kpi-icon { width: 34px; height: 34px; font-size: 1rem; }
+  .fw-gauge-box { width: 158px; height: 158px; }
+  .fw-gauge-svg { width: 158px; height: 158px; }
+  .fw-gauge-num { font-size: 2.15rem; }
+  .risk-card {
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+  }
 }

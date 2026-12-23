@@ -63,5 +63,68 @@
   color: var(--fw-muted);
   background: var(--fw-surface-alt);
   border-bottom: 1px solid var(--fw-border);
+  white-space: nowrap;
 }
 .table tbody td { vertical-align: middle; font-size: 0.88rem; }
+
+.fw-sticky-lg { position: static; }
+@media (min-width: 992px) {
+  .fw-sticky-lg { position: sticky; top: 92px; }
+}
+
+.fw-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 767.98px) {
+  .fw-pill-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .fw-pill-tabs::-webkit-scrollbar { display: none; }
+  .fw-pill-tabs .nav-item { flex: 0 0 auto; }
+  .fw-pill-tabs .nav-link {
+    margin-bottom: 0;
+    padding: 7px 14px;
+    font-size: 0.83rem;
+    white-space: nowrap;
+  }
+  .fw-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .fw-filter-row::-webkit-scrollbar { display: none; }
+  .fw-filter-row .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .consult-card,
+  .notif-item,
+  .plan-panel {
+    padding: 13px;
+  }
+  .plan-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .plan-item .form-select {
+    width: 100% !important;
+  }
+  .table tbody td {
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+}

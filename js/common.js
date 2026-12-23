@@ -87,8 +87,34 @@ function fwRenderSidebar(activePage, user, db) {
     ];
   }
 
+  const navItemsHTML = links
+    .map(
+      (l) => `
+    <a href="${l.href}" class="fw-nav-link ${activePage === l.id ? "active" : ""}">
+      <span class="fw-nav-left"><i class="bi ${l.icon}"></i><span>${l.label}</span></span>
+      ${l.badge > 0 ? `<span class="badge rounded-pill bg-danger">${l.badge}</span>` : ""}
+    </a>`
+    )
+    .join("");
+
+  const userInitial = fwEsc(user.fullName.charAt(0).toUpperCase());
+  const footerHTML = `
+    <div class="fw-sidebar-footer">
+      <div class="d-flex align-items-center gap-2 mb-3 px-1">
+        <div class="fw-avatar">${userInitial}</div>
+        <div class="overflow-hidden">
+          <div class="text-white fw-semibold small text-truncate">${fwEsc(user.fullName)}</div>
+          <div class="text-secondary small text-truncate" style="font-size:.73rem">${fwEsc(user.email)}</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-outline-light btn-sm w-100 fw-logout-btn">
+        <i class="bi bi-box-arrow-right me-1"></i> Logout
+      </button>
+    </div>`;
+
   slot.innerHTML = `
-    <aside class="fw-sidebar">
+    <!-- Desktop Sidebar -->
+    <aside class="fw-sidebar d-none d-lg-flex">
       <a class="fw-sidebar-brand" href="index.html">
         <span class="fw-brand-mark sm">FW</span>
         <div>
@@ -96,34 +122,57 @@ function fwRenderSidebar(activePage, user, db) {
           <div class="fw-sidebar-role mt-1">${user.role} PORTAL</div>
         </div>
       </a>
-      <nav class="fw-nav">
-        ${links
-          .map(
-            (l) => `
-          <a href="${l.href}" class="fw-nav-link ${activePage === l.id ? "active" : ""}">
-            <span class="fw-nav-left"><i class="bi ${l.icon}"></i><span>${l.label}</span></span>
-            ${l.badge > 0 ? `<span class="badge rounded-pill bg-danger">${l.badge}</span>` : ""}
-          </a>`
-          )
-          .join("")}
-      </nav>
-      <div class="fw-sidebar-footer">
-        <div class="d-flex align-items-center gap-2 mb-3 px-1">
-          <div class="fw-avatar">${fwEsc(user.fullName.charAt(0).toUpperCase())}</div>
-          <div class="overflow-hidden">
-            <div class="text-white fw-semibold small text-truncate">${fwEsc(user.fullName)}</div>
-            <div class="text-secondary small text-truncate" style="font-size:.73rem">${fwEsc(user.email)}</div>
-          </div>
+      <nav class="fw-nav">${navItemsHTML}</nav>
+      ${footerHTML}
+    </aside>
+
+    <!-- Mobile Sticky Top Bar -->
+    <div class="fw-mobile-bar d-flex d-lg-none justify-content-between align-items-center">
+      <a class="d-flex align-items-center gap-2 text-decoration-none text-white" href="index.html">
+        <span class="fw-brand-mark sm">FW</span>
+        <div>
+          <div class="fw-bold lh-1">FinWell</div>
+          <div class="fw-sidebar-role" style="font-size:.6rem">${user.role} PORTAL</div>
         </div>
-        <button id="fw-logout-btn" class="btn btn-outline-light btn-sm w-100">
-          <i class="bi bi-box-arrow-right me-1"></i> Logout
+      </a>
+      <div class="d-flex align-items-center gap-2">
+        ${
+          user.role !== "ADMIN"
+            ? `<a href="notifications.html" class="btn btn-sm btn-outline-light position-relative py-1 px-2" aria-label="Notifications">
+                <i class="bi bi-bell"></i>
+                ${unread > 0 ? `<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:.62rem">${unread}</span>` : ""}
+              </a>`
+            : ""
+        }
+        <button class="btn btn-sm btn-outline-light py-1 px-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#fwMobileDrawer" aria-label="Open menu">
+          <i class="bi bi-list fs-5 lh-1"></i>
         </button>
       </div>
-    </aside>`;
+    </div>
 
-  document.getElementById("fw-logout-btn").addEventListener("click", () => {
-    fwSetSession(null);
-    window.location.href = "login.html";
+    <!-- Mobile Offcanvas Drawer -->
+    <div class="offcanvas offcanvas-start fw-mobile-drawer d-lg-none" tabindex="-1" id="fwMobileDrawer" aria-labelledby="fwMobileDrawerLabel">
+      <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+        <a class="d-flex align-items-center gap-2 text-decoration-none text-white" href="index.html" id="fwMobileDrawerLabel">
+          <span class="fw-brand-mark sm">FW</span>
+          <div>
+            <div class="fw-bold lh-1">FinWell</div>
+            <div class="fw-sidebar-role" style="font-size:.62rem">${user.role} PORTAL</div>
+          </div>
+        </a>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body d-flex flex-column">
+        <nav class="fw-nav">${navItemsHTML}</nav>
+        ${footerHTML}
+      </div>
+    </div>`;
+
+  slot.querySelectorAll(".fw-logout-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      fwSetSession(null);
+      window.location.href = "login.html";
+    });
   });
 }
 
