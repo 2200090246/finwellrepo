@@ -42,7 +42,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <td class="num-tabular">${log.entityId ?? "—"}</td>
           </tr>`;
       },
-      { pageSize: 8, colSpan: 6, emptyHTML: "No matching audit log entries." }
+      { pageSize: 8, colSpan: 6, emptyHTML: "No matching audit log entries.", searchable: false }
     );
   }
 
@@ -231,6 +231,11 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 6,
         emptyHTML: "No advisors found.",
+        searchPlaceholder: "Search name, code, spec, or status...",
+        searchTextFn: (a) => {
+          const st = fwGetAdvisorStats(db, a.userId);
+          return `${st.fullName} ${st.email} ${st.employeeCode} ${st.specialization} ${a.status}`;
+        },
         afterRender: () => {
           bindStatusSelects("[data-adv-status]");
           bindAdvisorActionButtons();
@@ -267,6 +272,11 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 6,
         emptyHTML: "No customers registered.",
+        searchPlaceholder: "Search name, email, phone, or status...",
+        searchTextFn: (u) => {
+          const sc = fwGetLatestScore(db, u.userId);
+          return `#${u.userId} ${u.fullName} ${u.email} ${u.phone} ${u.status} ${sc ? sc.score : ""}`;
+        },
         afterRender: () => bindStatusSelects("[data-user-status]"),
       }
     );

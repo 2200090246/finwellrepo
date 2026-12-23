@@ -240,7 +240,30 @@ body {
 
 .num-tabular { font-variant-numeric: tabular-nums; }
 
-/* Reusable Table Pagination */
+/* Reusable Table Search & Pagination */
+.fw-table-search-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+.fw-search-group {
+  max-width: 280px;
+  width: 100%;
+}
+.fw-search-group .form-control:focus {
+  box-shadow: none;
+  border-color: var(--fw-teal);
+}
+.fw-search-group:focus-within .input-group-text {
+  border-color: var(--fw-teal);
+  color: var(--fw-teal) !important;
+}
+@media (max-width: 575.98px) {
+  .fw-search-group {
+    max-width: 100%;
+  }
+}
+
 .fw-pager {
   display: flex;
   flex-wrap: wrap;

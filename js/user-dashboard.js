@@ -73,7 +73,13 @@ document.addEventListener("DOMContentLoaded", () => {
             <td class="num-tabular">${getComp("GOAL_PROGRESS")}</td>
           </tr>`;
       },
-      { pageSize: 5, colSpan: 8, emptyHTML: "No score snapshots yet." }
+      {
+        pageSize: 5,
+        colSpan: 8,
+        emptyHTML: "No score snapshots yet.",
+        searchPlaceholder: "Search score, band, or date...",
+        searchTextFn: (s) => `#${s.scoreId} ${s.score} ${fwScoreBand(s.score)} ${fwFmtDate(s.calculatedAt)}`,
+      }
     );
 
     if (window.AOS) AOS.refreshHard();

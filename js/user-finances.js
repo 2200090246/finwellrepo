@@ -149,6 +149,11 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 5,
         emptyHTML: "No transactions recorded yet.",
+        searchPlaceholder: "Search category, date, or amount...",
+        searchTextFn: (t) => {
+          const c = fwGetCategory(t.categoryId);
+          return `${t.transactionDate} ${c?.name || ""} ${c?.type || ""} ${t.customLabel || ""} ${t.amount}`;
+        },
         afterRender: () => {
           document.querySelectorAll("[data-del-tx]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -190,6 +195,14 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 6,
         emptyHTML: "No monthly budgets configured yet.",
+        searchPlaceholder: "Search month, category, or status...",
+        searchTextFn: (b) => {
+          const c = fwGetCategory(b.categoryId);
+          const actual = db.transactions
+            .filter((t) => t.userId === userId && t.categoryId === b.categoryId && fwMonthStart(t.transactionDate) === b.budgetMonth)
+            .reduce((s, t) => s + Number(t.amount), 0);
+          return `${b.budgetMonth.slice(0, 7)} ${c?.name || ""} ${b.plannedAmount} ${actual > Number(b.plannedAmount) ? "OVER BUDGET" : "ON TRACK"}`;
+        },
         afterRender: () => {
           document.querySelectorAll("[data-del-budget]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -227,6 +240,8 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 6,
         emptyHTML: "No active loans or debts.",
+        searchPlaceholder: "Search loan type, rate, or EMI...",
+        searchTextFn: (d) => `#${d.debtId} ${d.debtType} ${d.customLabel || ""} ${d.originalAmount} ${d.interestRate} ${d.monthlyPayment} ${Number(d.interestRate) >= 18 ? "HIGH INT" : ""}`,
         afterRender: () => {
           document.querySelectorAll("[data-del-debt]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -263,6 +278,8 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 6,
         emptyHTML: "No insurance policies added yet.",
+        searchPlaceholder: "Search policy type, cover, or date...",
+        searchTextFn: (p) => `#${p.policyId} ${p.insuranceType} ${p.customLabel || ""} ${p.coverageAmount} ${p.annualPremium} ${p.endDate}`,
         afterRender: () => {
           document.querySelectorAll("[data-del-policy]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -334,6 +351,11 @@ document.addEventListener("DOMContentLoaded", () => {
         pageSize: 5,
         colSpan: 5,
         emptyHTML: "No savings recorded yet.",
+        searchPlaceholder: "Search date, type, goal, or amount...",
+        searchTextFn: (s) => {
+          const g = s.goalId ? myGoals.find((x) => x.goalId === s.goalId) : null;
+          return `${s.entryDate} ${s.savingsType} ${g ? `#${g.goalId} ${g.goalType} ${g.customLabel || ""}` : ""} ${s.amount}`;
+        },
         afterRender: () => {
           document.querySelectorAll("[data-del-sav]").forEach((btn) => {
             btn.addEventListener("click", () => {

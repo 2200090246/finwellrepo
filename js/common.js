@@ -594,21 +594,74 @@ function fwBuildDashboardHTML(db, userId) {
 }
 
 const FW_PAGE_STATE = {};
+const FW_SEARCH_STATE = {};
+const FW_TABLE_REGISTRY = {};
 
 function fwResetPage(tbodyId) {
   FW_PAGE_STATE[tbodyId] = 1;
+}
+
+function fwDefaultSearchText(item) {
+  if (!item || typeof item !== "object") return String(item ?? "");
+  return Object.values(item)
+    .filter((v) => v !== null && v !== undefined && typeof v !== "object")
+    .join(" ");
 }
 
 function fwPaginateTable(tbodyId, items, renderRowFn, opts = {}) {
   const tbody = document.getElementById(tbodyId);
   if (!tbody) return;
 
+  // Store latest config so search input listeners always filter against fresh data
+  FW_TABLE_REGISTRY[tbodyId] = { items, renderRowFn, opts };
+
   const pageSize = opts.pageSize || 5;
   const colSpan = opts.colSpan || 6;
   const emptyHTML = opts.emptyHTML || "No records found.";
   const afterRender = typeof opts.afterRender === "function" ? opts.afterRender : null;
+  const searchable = opts.searchable !== false;
+  const searchPlaceholder = opts.searchPlaceholder || "Search table...";
+  const searchTextFn = typeof opts.searchTextFn === "function" ? opts.searchTextFn : fwDefaultSearchText;
 
-  const total = items.length;
+  const tableEl = tbody.closest(".table-responsive") || tbody.closest("table");
+
+  // Create search bar ONCE above .table-responsive so typing never loses focus
+  if (searchable && tableEl && tableEl.parentNode) {
+    let searchWrap = tableEl.parentNode.querySelector(`[data-search-for="${tbodyId}"]`);
+    if (!searchWrap) {
+      searchWrap = document.createElement("div");
+      searchWrap.className = "fw-table-search-bar";
+      searchWrap.dataset.searchFor = tbodyId;
+      searchWrap.innerHTML = `
+        <div class="input-group input-group-sm fw-search-group">
+          <span class="input-group-text bg-white border-end-0 text-secondary"><i class="bi bi-search"></i></span>
+          <input type="search" class="form-control border-start-0 ps-0" placeholder="${fwEsc(searchPlaceholder)}" aria-label="${fwEsc(searchPlaceholder)}" value="${fwEsc(FW_SEARCH_STATE[tbodyId] || "")}" />
+        </div>`;
+      tableEl.insertAdjacentElement("beforebegin", searchWrap);
+
+      const inp = searchWrap.querySelector("input");
+      inp.addEventListener("input", () => {
+        FW_SEARCH_STATE[tbodyId] = inp.value;
+        FW_PAGE_STATE[tbodyId] = 1;
+        const reg = FW_TABLE_REGISTRY[tbodyId];
+        if (reg) fwPaginateTable(tbodyId, reg.items, reg.renderRowFn, reg.opts);
+      });
+    } else {
+      const inp = searchWrap.querySelector("input");
+      if (inp && document.activeElement !== inp && inp.value !== (FW_SEARCH_STATE[tbodyId] || "")) {
+        inp.value = FW_SEARCH_STATE[tbodyId] || "";
+      }
+    }
+    searchWrap.classList.toggle("d-none", items.length === 0 && !(FW_SEARCH_STATE[tbodyId] || "").trim());
+  }
+
+  // Filter items using current search query
+  const rawQuery = searchable ? (FW_SEARCH_STATE[tbodyId] || "").trim().toLowerCase() : "";
+  const filteredItems = rawQuery
+    ? items.filter((item) => String(searchTextFn(item) || "").toLowerCase().includes(rawQuery))
+    : items;
+
+  const total = filteredItems.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   let page = FW_PAGE_STATE[tbodyId] || 1;
   if (page > totalPages) page = totalPages;
@@ -616,17 +669,17 @@ function fwPaginateTable(tbodyId, items, renderRowFn, opts = {}) {
   FW_PAGE_STATE[tbodyId] = page;
 
   if (total === 0) {
-    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center text-secondary py-4">${emptyHTML}</td></tr>`;
+    const msg = rawQuery ? `No records match "<strong>${fwEsc(rawQuery)}</strong>".` : emptyHTML;
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center text-secondary py-4">${msg}</td></tr>`;
   } else {
     const startIdx = (page - 1) * pageSize;
-    const slice = items.slice(startIdx, startIdx + pageSize);
+    const slice = filteredItems.slice(startIdx, startIdx + pageSize);
     tbody.innerHTML = slice.map(renderRowFn).join("");
   }
 
   if (afterRender) afterRender();
 
   // Attach/update pagination bar right after .table-responsive wrapper (or table)
-  const tableEl = tbody.closest(".table-responsive") || tbody.closest("table");
   if (!tableEl || !tableEl.parentNode) return;
 
   let pager = tableEl.parentNode.querySelector(`[data-pager-for="${tbodyId}"]`);
@@ -644,7 +697,6 @@ function fwPaginateTable(tbodyId, items, renderRowFn, opts = {}) {
   const startNum = (page - 1) * pageSize + 1;
   const endNum = Math.min(total, page * pageSize);
 
-  // Build compact page button list with ellipses if needed
   const pages = [];
   if (totalPages <= 7) {
     for (let i = 1; i <= totalPages; i++) pages.push(i);
@@ -658,7 +710,7 @@ function fwPaginateTable(tbodyId, items, renderRowFn, opts = {}) {
 
   pager.innerHTML = `
     <div class="fw-pager-info small text-secondary num-tabular">
-      Showing <strong>${startNum}–${endNum}</strong> of <strong>${total}</strong>
+      Showing <strong>${startNum}–${endNum}</strong> of <strong>${total}</strong>${rawQuery ? ` (filtered from ${items.length})` : ""}
     </div>
     <nav aria-label="Table pagination">
       <ul class="pagination pagination-sm mb-0 fw-pagination">
@@ -685,7 +737,8 @@ function fwPaginateTable(tbodyId, items, renderRowFn, opts = {}) {
       const targetPage = Number(btn.dataset.fwPage);
       if (targetPage < 1 || targetPage > totalPages || targetPage === page) return;
       FW_PAGE_STATE[tbodyId] = targetPage;
-      fwPaginateTable(tbodyId, items, renderRowFn, opts);
+      const reg = FW_TABLE_REGISTRY[tbodyId];
+      if (reg) fwPaginateTable(tbodyId, reg.items, reg.renderRowFn, reg.opts);
     });
   });
 }
