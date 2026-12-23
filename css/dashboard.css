@@ -1,0 +1,108 @@
+.kpi-card {
+  background: #fff;
+  border: 1px solid var(--fw-border);
+  border-radius: var(--fw-radius);
+  padding: 20px;
+  box-shadow: var(--fw-shadow);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  height: 100%;
+}
+.kpi-card:hover { transform: translateY(-3px); box-shadow: var(--fw-shadow-lg); }
+
+.kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+}
+
+.fw-gauge-box {
+  position: relative;
+  width: 185px;
+  height: 185px;
+  margin: 0 auto;
+}
+.fw-gauge-svg { width: 185px; height: 185px; transform: rotate(-90deg); }
+.fw-gauge-track { fill: none; stroke: #e2e8f0; stroke-width: 14; }
+.fw-gauge-fill {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fw-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.fw-gauge-num { font-size: 2.55rem; font-weight: 800; line-height: 1; }
+
+.fw-bar-track {
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.fw-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.risk-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 13px 15px;
+  border: 1px solid var(--fw-border);
+  border-radius: 11px;
+  background: var(--fw-surface-alt);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.risk-card:hover { background: #fff; transform: translateX(3px); }
+
+/* Goal Tracking Statistics */
+.goal-stats-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--fw-border);
+  border-radius: 12px;
+  background: var(--fw-surface-alt);
+}
+.goal-mini-ring-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+}
+.goal-mini-svg { width: 96px; height: 96px; transform: rotate(-90deg); }
+.goal-mini-track { fill: none; stroke: #e2e8f0; stroke-width: 10; }
+.goal-mini-fill { stroke-width: 10; }
+.goal-stat-tile {
+  background: #fff;
+  border: 1px solid var(--fw-border);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.goal-stat-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fw-muted);
+}
+.goal-stat-val {
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+@media (max-width: 575.98px) {
+  .goal-stats-summary { flex-direction: column; }
+}

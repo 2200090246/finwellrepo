@@ -1,0 +1,58 @@
+.auth-bg {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f172a 0%, #115e59 55%, #0f172a 100%);
+  background-size: 200% 200%;
+  animation: gradientShift 16s ease infinite;
+  display: flex;
+  align-items: center;
+  padding: 28px 0;
+}
+
+.auth-wrapper-card {
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.42);
+  background: #fff;
+}
+
+.auth-side {
+  background: linear-gradient(160deg, #0f172a 0%, #1e293b 65%, #115e59 100%);
+  color: #f8fafc;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+}
+
+.demo-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  transition: all 0.2s ease;
+  width: 100%;
+}
+.demo-btn:hover {
+  background: rgba(20, 184, 166, 0.28);
+  border-color: #2dd4bf;
+  transform: translateY(-2px);
+  color: #fff;
+}
+
+.role-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.role-dot.admin { background: #a78bfa; }
+.role-dot.advisor { background: #38bdf8; }
+.role-dot.user { background: #34d399; }
+
+.auth-form-pane { padding: 40px; }
+
+.auth-switch .nav-link {
+  color: var(--fw-muted);
+  font-weight: 600;
+  border-radius: 8px;
+}
+.auth-switch .nav-link.active {
+  background: var(--fw-teal);
+  color: #fff;
+}

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advisor Portal — FinWell</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet" />
+  <link href="css/common.css" rel="stylesheet" />
+  <link href="css/dashboard.css" rel="stylesheet" />
+  <link href="css/portal.css" rel="stylesheet" />
+</head>
+<body>
+  <div class="fw-shell">
+    <div id="fw-sidebar-slot"></div>
+
+    <main class="fw-main">
+      <header class="fw-topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h4 class="fw-bold mb-0">Advisor Portal</h4>
+          <div class="small text-secondary" id="advisor-subtitle">Loading advisor profile...</div>
+        </div>
+        <span class="badge badge-soft-info px-3 py-2" id="advisor-spec-badge">—</span>
+      </header>
+
+      <section class="fw-content">
+        <!-- Workload KPI Cards -->
+        <div id="advisor-kpis" class="row g-3 mb-4"></div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-pills fw-pill-tabs mb-4" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-queue" type="button" role="tab">
+              <i class="bi bi-sort-numeric-down me-1"></i>Prioritized Queue
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-open" type="button" role="tab">
+              <i class="bi bi-inbox me-1"></i>Open Requests
+              <span class="badge bg-danger rounded-pill ms-1" id="open-req-count">0</span>
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-broadcast" type="button" role="tab">
+              <i class="bi bi-megaphone me-1"></i>Broadcast Tips
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- Tab 1: Prioritized Assigned Queue -->
+          <div class="tab-pane fade show active" id="tab-queue" role="tabpanel">
+            <div class="fw-card p-4" data-aos="fade-up">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                  <h5 class="fw-bold mb-0">Assigned Users Queue</h5>
+                  <div class="small text-secondary">Sorted by unreviewed first, then lowest Wellness Score first.</div>
+                </div>
+              </div>
+              <div id="queue-list" class="d-flex flex-column gap-3"></div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Open Requests for Specialization -->
+          <div class="tab-pane fade" id="tab-open" role="tabpanel">
+            <div class="fw-card p-4" data-aos="fade-up">
+              <div class="mb-3">
+                <h5 class="fw-bold mb-0">Open Requests for My Specialization</h5>
+                <div class="small text-secondary">Accepting performs an atomic lock check against live localStorage so two advisors cannot claim the same request.</div>
+              </div>
+              <div id="open-requests-list" class="d-flex flex-column gap-3"></div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Broadcast Common Mistakes / Tips -->
+          <div class="tab-pane fade" id="tab-broadcast" role="tabpanel">
+            <div class="fw-card p-4" style="max-width:720px" data-aos="fade-up">
+              <h5 class="fw-bold mb-1"><i class="bi bi-megaphone text-primary me-2"></i>Broadcast Tips to ALL Assigned Users</h5>
+              <p class="small text-secondary mb-4">Sends an <code>ADVISOR_BROADCAST</code> notification grouped under a single broadcast ID to every unique user assigned to you.</p>
+              <form id="broadcast-form" class="d-flex flex-column gap-3">
+                <div>
+                  <label class="form-label small fw-semibold">Broadcast Title</label>
+                  <input type="text" class="form-control" id="bc-title" placeholder="e.g. Monthly Credit Card Discipline Tip" required maxlength="120" />
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold">Message (Common Mistakes / Tips)</label>
+                  <textarea class="form-control" id="bc-message" rows="4" placeholder="Share actionable advice, common mistakes to avoid, or renewal reminders..." required></textarea>
+                </div>
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                  <span class="small text-secondary" id="bc-recipient-info"></span>
+                  <button type="submit" class="btn btn-teal"><i class="bi bi-send-fill me-1"></i>Send Broadcast</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Inspect User Financial Summary & Mark Reviewed Modal -->
+  <div class="modal fade" id="inspectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold" id="inspect-modal-title">Inspect User Financial Summary</h5>
+            <div class="small text-secondary" id="inspect-modal-sub"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="inspect-modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-teal" id="mark-reviewed-btn">
+            <i class="bi bi-check2-all me-1"></i>Mark Consultation as Reviewed
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Action Plan & Items Modal -->
+  <div class="modal fade" id="planModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content">
+        <form id="plan-form">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title fw-bold"><i class="bi bi-clipboard2-check text-primary me-2"></i>Create / Update Action Plan</h5>
+              <div class="small text-secondary" id="plan-modal-sub"></div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body d-flex flex-column gap-3">
+            <input type="hidden" id="plan-consult-id" />
+            <div>
+              <label class="form-label small fw-semibold">Overall Recommendations</label>
+              <textarea class="form-control" id="plan-recs" rows="3" placeholder="Write a clear professional recommendation summarizing priorities..." required></textarea>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <label class="form-label small fw-bold mb-0">Action Plan Items</label>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="add-plan-item-row">
+                <i class="bi bi-plus-lg me-1"></i>Add Item Row
+              </button>
+            </div>
+            <div id="plan-items-container" class="d-flex flex-column gap-2"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-teal"><i class="bi bi-save me-1"></i>Save Action Plan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/advisor.js"></script>
+</body>
+</html>

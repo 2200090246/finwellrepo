@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifications — FinWell</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet" />
+  <link href="css/common.css" rel="stylesheet" />
+  <link href="css/portal.css" rel="stylesheet" />
+</head>
+<body>
+  <div class="fw-shell">
+    <div id="fw-sidebar-slot"></div>
+
+    <main class="fw-main">
+      <header class="fw-topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h4 class="fw-bold mb-0">Notifications Inbox</h4>
+          <div class="small text-secondary" id="notif-subtitle">System alerts, budget warnings, advisor broadcasts, and consultation updates.</div>
+        </div>
+        <div class="d-flex gap-2">
+          <button id="mark-all-read-btn" class="btn btn-teal btn-sm">
+            <i class="bi bi-check2-all me-1"></i>Mark All as Read
+          </button>
+        </div>
+      </header>
+
+      <section class="fw-content">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button class="btn btn-sm btn-dark filter-btn active" data-filter="ALL">All</button>
+          <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="UNREAD">Unread</button>
+          <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="SYSTEM">System / Budget</button>
+          <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="ADVISOR_BROADCAST">Broadcasts</button>
+          <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="ADMIN_WARNING">Admin Warnings</button>
+        </div>
+
+        <div id="notifications-list" class="d-flex flex-column gap-3" style="max-width:860px"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/notifications.js"></script>
+</body>
+</html>

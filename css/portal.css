@@ -1,0 +1,67 @@
+.fw-pill-tabs .nav-link {
+  border-radius: 999px;
+  color: var(--fw-muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 8px 16px;
+  border: 1px solid var(--fw-border);
+  background: #fff;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  transition: all 0.2s ease;
+}
+.fw-pill-tabs .nav-link:hover { border-color: var(--fw-teal); color: var(--fw-teal-dark); }
+.fw-pill-tabs .nav-link.active {
+  background: var(--fw-navy);
+  border-color: var(--fw-navy);
+  color: #fff;
+}
+
+.consult-card {
+  border: 1px solid var(--fw-border);
+  border-radius: 12px;
+  padding: 18px;
+  background: #fff;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.consult-card:hover { box-shadow: var(--fw-shadow); transform: translateY(-2px); }
+
+.plan-panel {
+  background: #f8fafc;
+  border: 1px solid var(--fw-border);
+  border-radius: 10px;
+  padding: 14px;
+  margin-top: 12px;
+}
+
+.plan-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px dashed var(--fw-border);
+}
+
+.notif-item {
+  border: 1px solid var(--fw-border);
+  border-radius: 12px;
+  padding: 15px 18px;
+  background: #fff;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.notif-item:hover { transform: translateY(-2px); box-shadow: var(--fw-shadow); }
+.notif-item.unread {
+  border-left: 4px solid var(--fw-teal);
+  background: #f0fdfa;
+}
+
+.table thead th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fw-muted);
+  background: var(--fw-surface-alt);
+  border-bottom: 1px solid var(--fw-border);
+}
+.table tbody td { vertical-align: middle; font-size: 0.88rem; }
