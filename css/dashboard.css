@@ -119,3 +119,52 @@
     padding: 12px;
   }
 }
+
+/* Goal Growth Line Graph */
+.goal-chart-card {
+  background: #fff;
+  border: 1px solid var(--fw-border);
+  border-radius: 12px;
+  padding: 12px 14px 10px;
+}
+.goal-chart-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+.goal-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.goal-chart-grid {
+  stroke: #e2e8f0;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.goal-chart-tick {
+  fill: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+}
+.goal-chart-target {
+  stroke: #059669;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.goal-chart-target-lbl {
+  fill: #059669;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.goal-chart-dot {
+  fill: #fff;
+  stroke-width: 2.5;
+  cursor: pointer;
+  transition: r 0.18s ease;
+}
+.goal-chart-dot:hover {
+  r: 7;
+}
+.goal-chart-area {
+  animation: fadeSlideUp 0.7s ease both;
+}

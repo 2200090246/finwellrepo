@@ -176,6 +176,154 @@ function fwRenderSidebar(activePage, user, db) {
   });
 }
 
+function fwCompactMoney(n) {
+  const v = Number(n || 0);
+  if (Math.abs(v) >= 10000000) return "Rs." + (v / 10000000).toFixed(1).replace(/\.0$/, "") + "Cr";
+  if (Math.abs(v) >= 100000) return "Rs." + (v / 100000).toFixed(1).replace(/\.0$/, "") + "L";
+  if (Math.abs(v) >= 1000) return "Rs." + (v / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  return "Rs." + Math.round(v);
+}
+
+function fwBuildGoalLineChartHTML(db, userId, activeGoals, totalGoalTarget) {
+  const activeGoalIds = new Set(activeGoals.map((g) => g.goalId));
+  const entries = db.savings
+    .filter((s) => s.userId === Number(userId) && s.savingsType === "GOAL" && activeGoalIds.has(s.goalId))
+    .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.savingsId - b.savingsId);
+
+  if (!entries.length) {
+    return `
+      <div class="goal-chart-card mb-3 text-center text-secondary py-3">
+        <i class="bi bi-graph-up fs-4 d-block mb-1 text-primary opacity-75"></i>
+        <div class="small fw-semibold">Goal Growth Line Graph</div>
+        <div class="small">Record goal savings entries in <strong>Financial Data → Goals &amp; Savings</strong> to plot your growth curve.</div>
+      </div>`;
+  }
+
+  // Group savings by date so same-day entries accumulate cleanly
+  const byDate = new Map();
+  entries.forEach((e) => {
+    const key = e.entryDate || fwToday();
+    byDate.set(key, (byDate.get(key) || 0) + Number(e.amount));
+  });
+
+  const sortedDates = [...byDate.keys()].sort((a, b) => a.localeCompare(b));
+  const points = [];
+  // Baseline "Start" point (day before first entry) so even 1 entry renders a rising trend line
+  points.push({ label: "Start", date: "Initial", value: 0, delta: 0 });
+  let running = 0;
+  sortedDates.forEach((d) => {
+    const delta = byDate.get(d);
+    running += delta;
+    const shortDate = new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    points.push({ label: shortDate, date: d, value: running, delta });
+  });
+
+  const lastPt = points[points.length - 1];
+  const prevPt = points[points.length - 2] || { value: 0 };
+  const lastDelta = lastPt.value - prevPt.value;
+  const maxVal = Math.max(...points.map((p) => p.value), 100);
+  const showTargetLine = totalGoalTarget > 0 && maxVal >= totalGoalTarget * 0.55;
+  const yMax = showTargetLine ? Math.max(maxVal, totalGoalTarget) * 1.12 : maxVal * 1.18;
+  const yMin = Math.min(0, ...points.map((p) => p.value));
+  const ySpan = Math.max(1, yMax - yMin);
+
+  const W = 540;
+  const H = 190;
+  const padL = 62;
+  const padR = 20;
+  const padT = 18;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const getX = (i) => padL + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+  const getY = (val) => padT + plotH - ((val - yMin) / ySpan) * plotH;
+
+  const coords = points.map((p, i) => ({ ...p, x: getX(i), y: getY(p.value) }));
+  const linePath = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const baselineY = getY(0);
+  const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${baselineY.toFixed(1)} L${coords[0].x.toFixed(1)},${baselineY.toFixed(1)} Z`;
+
+  const gridCount = 4;
+  let gridHTML = "";
+  for (let i = 0; i <= gridCount; i++) {
+    const val = yMin + (ySpan * i) / gridCount;
+    const y = getY(val);
+    gridHTML += `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" class="goal-chart-grid" />
+      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="goal-chart-tick">${fwEsc(fwCompactMoney(val))}</text>`;
+  }
+
+  let targetHTML = "";
+  if (showTargetLine) {
+    const ty = getY(totalGoalTarget);
+    targetHTML = `
+      <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" class="goal-chart-target" />
+      <text x="${W - padR}" y="${Math.max(12, ty - 5).toFixed(1)}" text-anchor="end" class="goal-chart-target-lbl">Target ${fwEsc(fwCompactMoney(totalGoalTarget))}</text>`;
+  }
+
+  // Show clean non-overlapping X-axis labels
+  const labelIndices = new Set([0, coords.length - 1]);
+  if (coords.length <= 6) {
+    for (let i = 0; i < coords.length; i++) labelIndices.add(i);
+  } else {
+    const step = Math.ceil((coords.length - 1) / 4);
+    for (let i = step; i < coords.length - 1; i += step) labelIndices.add(i);
+  }
+  const xLabelsHTML = coords
+    .map((c, i) =>
+      labelIndices.has(i)
+        ? `<text x="${c.x.toFixed(1)}" y="${H - 10}" text-anchor="${i === 0 ? "start" : i === coords.length - 1 ? "end" : "middle"}" class="goal-chart-tick">${fwEsc(c.label)}</text>`
+        : ""
+    )
+    .join("");
+
+  const isUp = lastDelta > 0;
+  const isDown = lastDelta < 0;
+  const strokeCol = isDown ? "#dc2626" : "#0d9488";
+  const gradId = `fwGoalGrad_${userId}`;
+  const trendBadge = isUp
+    ? `<span class="badge badge-soft-success"><i class="bi bi-graph-up-arrow me-1"></i>+${fwEsc(fwCompactMoney(lastDelta))}</span>`
+    : isDown
+      ? `<span class="badge badge-soft-danger"><i class="bi bi-graph-down-arrow me-1"></i>${fwEsc(fwCompactMoney(lastDelta))}</span>`
+      : `<span class="badge badge-soft-muted"><i class="bi bi-dash-lg me-1"></i>Steady</span>`;
+
+  const dotsHTML = coords
+    .map((c) => {
+      const pct = totalGoalTarget > 0 ? Math.min(100, Math.round((c.value / totalGoalTarget) * 100)) : 0;
+      const tip = `${c.date}: ${fwMoney(c.value)}${totalGoalTarget > 0 ? ` (${pct}% of target)` : ""}`;
+      return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.label === "Start" ? 3.5 : 5}" class="goal-chart-dot" stroke="${strokeCol}"><title>${fwEsc(tip)}</title></circle>`;
+    })
+    .join("");
+
+  return `
+    <div class="goal-chart-card mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="small fw-bold"><i class="bi bi-activity text-teal me-1"></i>Savings Growth Trend</div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="small text-secondary">${sortedDates.length} date(s)</span>
+          ${trendBadge}
+        </div>
+      </div>
+      <div class="goal-chart-wrap">
+        <svg viewBox="0 0 ${W} ${H}" class="goal-chart-svg" role="img" aria-label="Goal savings growth line graph">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="${strokeCol}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${gridHTML}
+          ${targetHTML}
+          <path d="${areaPath}" fill="url(#${gradId})" class="goal-chart-area" />
+          <path d="${linePath}" fill="none" stroke="${strokeCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="goal-chart-line" />
+          ${dotsHTML}
+          ${xLabelsHTML}
+        </svg>
+      </div>
+    </div>`;
+}
+
 function fwBuildDashboardHTML(db, userId) {
   const user = fwGetUser(db, userId);
   const txs = db.transactions.filter((t) => t.userId === userId);
@@ -334,7 +482,7 @@ function fwBuildDashboardHTML(db, userId) {
     </div>
 
     <div class="row g-4">
-      <div class="col-lg-6" data-aos="fade-right">
+      <div class="col-lg-5" data-aos="fade-right">
         <div class="fw-card p-4 h-100">
           <h6 class="fw-bold mb-3"><i class="bi bi-exclamation-triangle text-warning me-2"></i>Identified Financial Risks (${hasData ? risks.length : 0})</h6>
           ${
@@ -358,7 +506,7 @@ function fwBuildDashboardHTML(db, userId) {
         </div>
       </div>
 
-      <div class="col-lg-6" data-aos="fade-left">
+      <div class="col-lg-7" data-aos="fade-left">
         <div class="fw-card p-4 h-100">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-line text-primary me-2"></i>Goal Tracking &amp; Statistics (${goals.length})</h6>
@@ -413,6 +561,7 @@ function fwBuildDashboardHTML(db, userId) {
                     </div>
                   </div>
                 </div>
+                ${fwBuildGoalLineChartHTML(db, userId, activeGoals, totalGoalTarget)}
                 <div class="d-flex flex-column gap-3">${goals
                   .map((g) => {
                     const label = g.customLabel ? `${g.goalType} (${g.customLabel})` : g.goalType;
@@ -452,6 +601,16 @@ function fwAnimateDashboardMetrics(root = document) {
       });
       root.querySelectorAll(".fw-bar-fill[data-target-width]").forEach((bar) => {
         bar.style.width = bar.dataset.targetWidth;
+      });
+      root.querySelectorAll(".goal-chart-line").forEach((path) => {
+        try {
+          const len = path.getTotalLength();
+          path.style.strokeDasharray = len;
+          path.style.strokeDashoffset = len;
+          path.getBoundingClientRect();
+          path.style.transition = "stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1)";
+          path.style.strokeDashoffset = "0";
+        } catch (ignored) {}
       });
       root.querySelectorAll(".fw-gauge-num[data-count-to]").forEach((el) => {
         const target = Number(el.dataset.countTo || 0);
