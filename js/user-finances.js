@@ -129,89 +129,153 @@ document.addEventListener("DOMContentLoaded", () => {
     const incTotal = myTxs.filter((t) => fwGetCategory(t.categoryId)?.type === "INCOME").reduce((s, t) => s + Number(t.amount), 0);
     const expTotal = myTxs.filter((t) => fwGetCategory(t.categoryId)?.type === "EXPENSE").reduce((s, t) => s + Number(t.amount), 0);
     document.getElementById("tx-summary").textContent = `Income: ${fwMoney(incTotal)} | Expenses: ${fwMoney(expTotal)}`;
-    document.getElementById("tx-tbody").innerHTML = myTxs.length
-      ? myTxs
-          .map((t) => {
-            const c = fwGetCategory(t.categoryId);
-            const label = t.customLabel ? `${c?.name} (${t.customLabel})` : c?.name || "UNKNOWN";
-            const isInc = c?.type === "INCOME";
-            return `
-              <tr>
-                <td>${fwEsc(t.transactionDate)}</td>
-                <td class="fw-semibold">${fwEsc(label)}</td>
-                <td><span class="badge ${isInc ? "badge-soft-success" : "badge-soft-danger"}">${c?.type || ""}</span></td>
-                <td class="text-end fw-semibold num-tabular ${isInc ? "text-success" : "text-danger"}">${isInc ? "+" : "-"}${fwMoney(t.amount)}</td>
-                <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-tx="${t.transactionId}" title="Delete"><i class="bi bi-trash"></i></button></td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="5" class="text-center text-secondary py-4">No transactions recorded yet.</td></tr>`;
+    fwPaginateTable(
+      "tx-tbody",
+      myTxs,
+      (t) => {
+        const c = fwGetCategory(t.categoryId);
+        const label = t.customLabel ? `${c?.name} (${t.customLabel})` : c?.name || "UNKNOWN";
+        const isInc = c?.type === "INCOME";
+        return `
+          <tr>
+            <td>${fwEsc(t.transactionDate)}</td>
+            <td class="fw-semibold">${fwEsc(label)}</td>
+            <td><span class="badge ${isInc ? "badge-soft-success" : "badge-soft-danger"}">${c?.type || ""}</span></td>
+            <td class="text-end fw-semibold num-tabular ${isInc ? "text-success" : "text-danger"}">${isInc ? "+" : "-"}${fwMoney(t.amount)}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-tx="${t.transactionId}" title="Delete"><i class="bi bi-trash"></i></button></td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 5,
+        emptyHTML: "No transactions recorded yet.",
+        afterRender: () => {
+          document.querySelectorAll("[data-del-tx]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const live = fwLoadDB();
+              live.transactions = live.transactions.filter((t) => !(t.transactionId === Number(btn.dataset.delTx) && t.userId === userId));
+              fwSaveDB(live);
+              fwToast("Transaction deleted.", "info");
+              renderAll();
+            });
+          });
+        },
+      }
+    );
 
     // 3. Budgets
     const myBudgets = db.budgets
       .filter((b) => b.userId === userId)
       .sort((a, b) => b.budgetMonth.localeCompare(a.budgetMonth) || b.budgetId - a.budgetId);
-    document.getElementById("budget-tbody").innerHTML = myBudgets.length
-      ? myBudgets
-          .map((b) => {
-            const c = fwGetCategory(b.categoryId);
-            const catActual = db.transactions
-              .filter((t) => t.userId === userId && t.categoryId === b.categoryId && fwMonthStart(t.transactionDate) === b.budgetMonth)
-              .reduce((s, t) => s + Number(t.amount), 0);
-            const over = catActual > Number(b.plannedAmount);
-            return `
-              <tr>
-                <td>${fwEsc(b.budgetMonth.slice(0, 7))}</td>
-                <td class="fw-semibold">${fwEsc(c?.name || "")}</td>
-                <td class="text-end num-tabular">${fwMoney(b.plannedAmount)}</td>
-                <td class="text-end num-tabular ${over ? "text-danger fw-bold" : ""}">${fwMoney(catActual)}</td>
-                <td><span class="badge ${over ? "badge-soft-danger" : "badge-soft-success"}">${over ? "OVER BUDGET" : "ON TRACK"}</span></td>
-                <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-budget="${b.budgetId}" title="Delete"><i class="bi bi-trash"></i></button></td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="6" class="text-center text-secondary py-4">No monthly budgets configured yet.</td></tr>`;
+    fwPaginateTable(
+      "budget-tbody",
+      myBudgets,
+      (b) => {
+        const c = fwGetCategory(b.categoryId);
+        const catActual = db.transactions
+          .filter((t) => t.userId === userId && t.categoryId === b.categoryId && fwMonthStart(t.transactionDate) === b.budgetMonth)
+          .reduce((s, t) => s + Number(t.amount), 0);
+        const over = catActual > Number(b.plannedAmount);
+        return `
+          <tr>
+            <td>${fwEsc(b.budgetMonth.slice(0, 7))}</td>
+            <td class="fw-semibold">${fwEsc(c?.name || "")}</td>
+            <td class="text-end num-tabular">${fwMoney(b.plannedAmount)}</td>
+            <td class="text-end num-tabular ${over ? "text-danger fw-bold" : ""}">${fwMoney(catActual)}</td>
+            <td><span class="badge ${over ? "badge-soft-danger" : "badge-soft-success"}">${over ? "OVER BUDGET" : "ON TRACK"}</span></td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-budget="${b.budgetId}" title="Delete"><i class="bi bi-trash"></i></button></td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 6,
+        emptyHTML: "No monthly budgets configured yet.",
+        afterRender: () => {
+          document.querySelectorAll("[data-del-budget]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const live = fwLoadDB();
+              live.budgets = live.budgets.filter((b) => !(b.budgetId === Number(btn.dataset.delBudget) && b.userId === userId));
+              fwSaveDB(live);
+              fwToast("Budget removed.", "info");
+              renderAll();
+            });
+          });
+        },
+      }
+    );
 
     // 4. Debts
     const totalEmi = myDebts.reduce((s, d) => s + Number(d.monthlyPayment), 0);
     document.getElementById("debt-summary").textContent = `Total Monthly EMI: ${fwMoney(totalEmi)}`;
-    document.getElementById("debt-tbody").innerHTML = myDebts.length
-      ? myDebts
-          .map((d) => {
-            const label = d.customLabel ? `${d.debtType} (${d.customLabel})` : d.debtType;
-            const hi = Number(d.interestRate) >= 18;
-            return `
-              <tr>
-                <td>#${d.debtId}</td>
-                <td class="fw-semibold">${fwEsc(label)} ${hi ? `<span class="badge badge-soft-danger ms-1">HIGH INT</span>` : ""}</td>
-                <td class="text-end num-tabular">${fwMoney(d.originalAmount)}</td>
-                <td class="text-end num-tabular">${Number(d.interestRate).toFixed(1)}%</td>
-                <td class="text-end num-tabular fw-semibold">${fwMoney(d.monthlyPayment)}</td>
-                <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-debt="${d.debtId}" title="Delete"><i class="bi bi-trash"></i></button></td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="6" class="text-center text-secondary py-4">No active loans or debts.</td></tr>`;
+    fwPaginateTable(
+      "debt-tbody",
+      myDebts,
+      (d) => {
+        const label = d.customLabel ? `${d.debtType} (${d.customLabel})` : d.debtType;
+        const hi = Number(d.interestRate) >= 18;
+        return `
+          <tr>
+            <td>#${d.debtId}</td>
+            <td class="fw-semibold">${fwEsc(label)} ${hi ? `<span class="badge badge-soft-danger ms-1">HIGH INT</span>` : ""}</td>
+            <td class="text-end num-tabular">${fwMoney(d.originalAmount)}</td>
+            <td class="text-end num-tabular">${Number(d.interestRate).toFixed(1)}%</td>
+            <td class="text-end num-tabular fw-semibold">${fwMoney(d.monthlyPayment)}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-debt="${d.debtId}" title="Delete"><i class="bi bi-trash"></i></button></td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 6,
+        emptyHTML: "No active loans or debts.",
+        afterRender: () => {
+          document.querySelectorAll("[data-del-debt]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const live = fwLoadDB();
+              live.debts = live.debts.filter((d) => !(d.debtId === Number(btn.dataset.delDebt) && d.userId === userId));
+              fwSaveDB(live);
+              fwToast("Debt removed.", "info");
+              renderAll();
+            });
+          });
+        },
+      }
+    );
 
     // 5. Insurance
     const totalCov = myPolicies.reduce((s, p) => s + Number(p.coverageAmount), 0);
     document.getElementById("policy-summary").textContent = `Total Coverage: ${fwMoney(totalCov)}`;
-    document.getElementById("policy-tbody").innerHTML = myPolicies.length
-      ? myPolicies
-          .map((p) => {
-            const label = p.customLabel ? `${p.insuranceType} (${p.customLabel})` : p.insuranceType;
-            return `
-              <tr>
-                <td>#${p.policyId}</td>
-                <td class="fw-semibold">${fwEsc(label)}</td>
-                <td class="text-end num-tabular fw-semibold text-primary">${fwMoney(p.coverageAmount)}</td>
-                <td class="text-end num-tabular">${fwMoney(p.annualPremium)}</td>
-                <td>${fwEsc(p.endDate)}</td>
-                <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-policy="${p.policyId}" title="Delete"><i class="bi bi-trash"></i></button></td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="6" class="text-center text-secondary py-4">No insurance policies added yet.</td></tr>`;
+    fwPaginateTable(
+      "policy-tbody",
+      myPolicies,
+      (p) => {
+        const label = p.customLabel ? `${p.insuranceType} (${p.customLabel})` : p.insuranceType;
+        return `
+          <tr>
+            <td>#${p.policyId}</td>
+            <td class="fw-semibold">${fwEsc(label)}</td>
+            <td class="text-end num-tabular fw-semibold text-primary">${fwMoney(p.coverageAmount)}</td>
+            <td class="text-end num-tabular">${fwMoney(p.annualPremium)}</td>
+            <td>${fwEsc(p.endDate)}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-policy="${p.policyId}" title="Delete"><i class="bi bi-trash"></i></button></td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 6,
+        emptyHTML: "No insurance policies added yet.",
+        afterRender: () => {
+          document.querySelectorAll("[data-del-policy]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const live = fwLoadDB();
+              live.policies = live.policies.filter((p) => !(p.policyId === Number(btn.dataset.delPolicy) && p.userId === userId));
+              fwSaveDB(live);
+              fwToast("Insurance policy removed.", "info");
+              renderAll();
+            });
+          });
+        },
+      }
+    );
 
     // 6. Goals & Savings
     document.getElementById("goals-list").innerHTML = myGoals.length
@@ -251,60 +315,40 @@ document.addEventListener("DOMContentLoaded", () => {
       .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.savingsId - a.savingsId);
     const totalSav = mySavings.reduce((s, x) => s + Number(x.amount), 0);
     document.getElementById("savings-summary").textContent = `Total Saved: ${fwMoney(totalSav)}`;
-    document.getElementById("savings-tbody").innerHTML = mySavings.length
-      ? mySavings
-          .map((s) => {
-            const g = s.goalId ? myGoals.find((x) => x.goalId === s.goalId) : null;
-            const gLabel = g ? `#${g.goalId} ${g.customLabel ? `${g.goalType} (${g.customLabel})` : g.goalType}` : "—";
-            return `
-              <tr>
-                <td>${fwEsc(s.entryDate)}</td>
-                <td><span class="badge ${s.savingsType === "GOAL" ? "badge-soft-info" : "badge-soft-teal"}">${s.savingsType}</span></td>
-                <td>${fwEsc(gLabel)}</td>
-                <td class="text-end fw-semibold num-tabular text-success">${fwMoney(s.amount)}</td>
-                <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-sav="${s.savingsId}" title="Delete"><i class="bi bi-trash"></i></button></td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="5" class="text-center text-secondary py-4">No savings recorded yet.</td></tr>`;
+    fwPaginateTable(
+      "savings-tbody",
+      mySavings,
+      (s) => {
+        const g = s.goalId ? myGoals.find((x) => x.goalId === s.goalId) : null;
+        const gLabel = g ? `#${g.goalId} ${g.customLabel ? `${g.goalType} (${g.customLabel})` : g.goalType}` : "—";
+        return `
+          <tr>
+            <td>${fwEsc(s.entryDate)}</td>
+            <td><span class="badge ${s.savingsType === "GOAL" ? "badge-soft-info" : "badge-soft-teal"}">${s.savingsType}</span></td>
+            <td>${fwEsc(gLabel)}</td>
+            <td class="text-end fw-semibold num-tabular text-success">${fwMoney(s.amount)}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-danger py-0 px-2" data-del-sav="${s.savingsId}" title="Delete"><i class="bi bi-trash"></i></button></td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 5,
+        emptyHTML: "No savings recorded yet.",
+        afterRender: () => {
+          document.querySelectorAll("[data-del-sav]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const live = fwLoadDB();
+              live.savings = live.savings.filter((s) => !(s.savingsId === Number(btn.dataset.delSav) && s.userId === userId));
+              fwSaveDB(live);
+              fwToast("Savings entry deleted.", "info");
+              renderAll();
+            });
+          });
+        },
+      }
+    );
 
-    // Bind delete & goal status handlers
-    document.querySelectorAll("[data-del-tx]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const live = fwLoadDB();
-        live.transactions = live.transactions.filter((t) => !(t.transactionId === Number(btn.dataset.delTx) && t.userId === userId));
-        fwSaveDB(live);
-        fwToast("Transaction deleted.", "info");
-        renderAll();
-      });
-    });
-    document.querySelectorAll("[data-del-budget]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const live = fwLoadDB();
-        live.budgets = live.budgets.filter((b) => !(b.budgetId === Number(btn.dataset.delBudget) && b.userId === userId));
-        fwSaveDB(live);
-        fwToast("Budget removed.", "info");
-        renderAll();
-      });
-    });
-    document.querySelectorAll("[data-del-debt]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const live = fwLoadDB();
-        live.debts = live.debts.filter((d) => !(d.debtId === Number(btn.dataset.delDebt) && d.userId === userId));
-        fwSaveDB(live);
-        fwToast("Debt removed.", "info");
-        renderAll();
-      });
-    });
-    document.querySelectorAll("[data-del-policy]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const live = fwLoadDB();
-        live.policies = live.policies.filter((p) => !(p.policyId === Number(btn.dataset.delPolicy) && p.userId === userId));
-        fwSaveDB(live);
-        fwToast("Insurance policy removed.", "info");
-        renderAll();
-      });
-    });
+    // Bind goal delete & status handlers
     document.querySelectorAll("[data-del-goal]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const gid = Number(btn.dataset.delGoal);
@@ -313,15 +357,6 @@ document.addEventListener("DOMContentLoaded", () => {
         live.savings.forEach((s) => { if (s.goalId === gid) { s.goalId = null; s.savingsType = "GENERAL"; } });
         fwSaveDB(live);
         fwToast("Goal deleted (linked savings moved to GENERAL).", "info");
-        renderAll();
-      });
-    });
-    document.querySelectorAll("[data-del-sav]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const live = fwLoadDB();
-        live.savings = live.savings.filter((s) => !(s.savingsId === Number(btn.dataset.delSav) && s.userId === userId));
-        fwSaveDB(live);
-        fwToast("Savings entry deleted.", "info");
         renderAll();
       });
     });

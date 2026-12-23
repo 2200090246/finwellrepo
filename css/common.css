@@ -240,6 +240,51 @@ body {
 
 .num-tabular { font-variant-numeric: tabular-nums; }
 
+/* Reusable Table Pagination */
+.fw-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--fw-border);
+}
+.fw-pagination {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.fw-pagination .page-link {
+  color: var(--fw-navy);
+  border: 1px solid var(--fw-border);
+  border-radius: 7px !important;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  transition: all 0.16s ease;
+}
+.fw-pagination .page-link:hover {
+  background: var(--fw-teal-soft);
+  border-color: var(--fw-teal);
+  color: var(--fw-teal-dark);
+}
+.fw-pagination .page-item.active .page-link {
+  background: var(--fw-teal);
+  border-color: var(--fw-teal);
+  color: #fff;
+}
+.fw-pagination .page-item.disabled .page-link {
+  color: #94a3b8;
+  background: var(--fw-surface-alt);
+}
+@media (max-width: 575.98px) {
+  .fw-pager {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
 @media (max-width: 991.98px) {
   .fw-shell { flex-direction: column; }
   .fw-main { margin-left: 0; }

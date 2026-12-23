@@ -27,22 +27,111 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       });
 
-    document.getElementById("audit-tbody").innerHTML = rows.length
-      ? rows
-          .map((log) => {
-            const actor = log.actorUserId ? fwGetUser(db, log.actorUserId) : null;
-            return `
-              <tr>
-                <td class="fw-semibold">#${log.logId}</td>
-                <td class="small text-secondary">${fwFmtDate(log.createdAt)}</td>
-                <td>${actor ? `${fwEsc(actor.fullName)} <span class="badge badge-soft-muted ms-1">${actor.role}</span>` : `<span class="text-secondary fst-italic">Unlinked / Deleted</span>`}</td>
-                <td><span class="badge badge-soft-info">${fwEsc(log.action)}</span></td>
-                <td><code>${fwEsc(log.entityType)}</code></td>
-                <td class="num-tabular">${log.entityId ?? "—"}</td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="6" class="text-center text-secondary py-4">No matching audit log entries.</td></tr>`;
+    fwPaginateTable(
+      "audit-tbody",
+      rows,
+      (log) => {
+        const actor = log.actorUserId ? fwGetUser(db, log.actorUserId) : null;
+        return `
+          <tr>
+            <td class="fw-semibold">#${log.logId}</td>
+            <td class="small text-secondary">${fwFmtDate(log.createdAt)}</td>
+            <td>${actor ? `${fwEsc(actor.fullName)} <span class="badge badge-soft-muted ms-1">${actor.role}</span>` : `<span class="text-secondary fst-italic">Unlinked / Deleted</span>`}</td>
+            <td><span class="badge badge-soft-info">${fwEsc(log.action)}</span></td>
+            <td><code>${fwEsc(log.entityType)}</code></td>
+            <td class="num-tabular">${log.entityId ?? "—"}</td>
+          </tr>`;
+      },
+      { pageSize: 8, colSpan: 6, emptyHTML: "No matching audit log entries." }
+    );
+  }
+
+  function bindStatusSelects(selector) {
+    document.querySelectorAll(selector).forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const uid = Number(sel.dataset.advStatus || sel.dataset.userStatus);
+        const live = fwLoadDB();
+        const u = fwGetUser(live, uid);
+        if (!u) return;
+        u.status = sel.value;
+        fwAddAudit(live, adminId, "USER_STATUS_UPDATED", "users", uid);
+        fwSaveDB(live);
+        fwToast(`${u.fullName} status updated to ${u.status}.`, "success");
+        render();
+      });
+    });
+  }
+
+  function bindAdvisorActionButtons() {
+    document.querySelectorAll("[data-view-fb]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const aid = Number(btn.dataset.viewFb);
+        const live = fwLoadDB();
+        const adv = fwGetUser(live, aid);
+        const stats = fwGetAdvisorStats(live, aid);
+        const feedbacks = live.consultations
+          .filter((c) => c.advisorId === aid && c.feedbackRating !== null)
+          .sort((a, b) => b.consultationId - a.consultationId);
+
+        document.getElementById("adv-fb-title").textContent = `User Feedback — ${adv?.fullName || "Advisor"}`;
+        document.getElementById("adv-fb-sub").textContent =
+          `${stats.employeeCode} · ${stats.specialization} · Average: ${stats.averageRating !== null ? stats.averageRating + "/5" : "N/A"} (${stats.feedbackCount} ratings)`;
+
+        document.getElementById("adv-fb-body").innerHTML = feedbacks.length
+          ? feedbacks
+              .map((c) => {
+                const u = fwGetUser(live, c.userId);
+                const stars = "★".repeat(c.feedbackRating) + "☆".repeat(5 - c.feedbackRating);
+                return `
+                  <div class="consult-card mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <div>
+                        <span class="fw-bold">Consultation #${c.consultationId}</span>
+                        <span class="small text-secondary ms-2">by ${fwEsc(u?.fullName || "Unknown")} (${fwEsc(u?.email || "")})</span>
+                      </div>
+                      <span class="text-warning fw-bold fs-6">${stars} (${c.feedbackRating}/5)</span>
+                    </div>
+                    <p class="small mb-1"><strong>User Comment:</strong> ${fwEsc(c.feedbackComment || "(No comment)")}</p>
+                    <div class="small text-secondary">Completed: ${fwFmtDate(c.completedAt)}</div>
+                  </div>`;
+              })
+              .join("")
+          : `<div class="text-center text-secondary py-5"><i class="bi bi-chat-square fs-2 d-block mb-2"></i>No feedback ratings submitted for this advisor yet.</div>`;
+
+        advFeedbackModal.show();
+      });
+    });
+
+    document.querySelectorAll("[data-del-adv]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const aid = Number(btn.dataset.delAdv);
+        const live = fwLoadDB();
+        const adv = fwGetUser(live, aid);
+        if (!adv) return;
+
+        pendingDeleteAdvisorId = aid;
+        const unreviewedCount = live.consultations.filter((c) => c.advisorId === aid && c.status === "ACCEPTED" && !c.reviewedAt).length;
+        const protectedCount = live.consultations.filter(
+          (c) => c.advisorId === aid && (c.reviewedAt !== null || c.status === "COMPLETED")
+        ).length;
+
+        document.getElementById("del-adv-summary").innerHTML =
+          `Delete advisor <strong>${fwEsc(adv.fullName)}</strong> (<code>${fwEsc(adv.email)}</code>)? Unreviewed accepted requests to reopen: <strong>${unreviewedCount}</strong>.`;
+
+        const protWrap = document.getElementById("del-adv-protected-wrap");
+        const forceCheck = document.getElementById("del-adv-force-check");
+        forceCheck.checked = false;
+
+        if (protectedCount > 0) {
+          protWrap.classList.remove("d-none");
+          document.getElementById("del-adv-protected-msg").innerHTML =
+            `This advisor has <strong>${protectedCount}</strong> reviewed/completed consultation(s). Check the box below to force-delete that history as well.`;
+        } else {
+          protWrap.classList.add("d-none");
+        }
+        deleteAdvisorModal.show();
+      });
+    });
   }
 
   function render() {
@@ -102,70 +191,85 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>`;
 
     // Advisors Table
-    document.getElementById("advisors-tbody").innerHTML = advisors.length
-      ? advisors
-          .map((a) => {
-            const st = fwGetAdvisorStats(db, a.userId);
-            return `
-              <tr>
-                <td>
-                  <div class="fw-bold">${fwEsc(st.fullName)}</div>
-                  <div class="small text-secondary">${fwEsc(st.email)}</div>
-                </td>
-                <td>
-                  <span class="badge badge-soft-muted">${fwEsc(st.employeeCode)}</span>
-                  <div class="small text-secondary mt-1">${fwEsc(st.specialization.replace(/_/g, " "))}</div>
-                </td>
-                <td class="num-tabular">${st.totalAssigned} / ${st.completedCount}</td>
-                <td>
-                  ${st.averageRating !== null ? `<span class="fw-bold text-warning"><i class="bi bi-star-fill"></i> ${st.averageRating}</span> <span class="small text-secondary">(${st.feedbackCount})</span>` : `<span class="small text-secondary">N/A</span>`}
-                </td>
-                <td>
-                  <select class="form-select form-select-sm" style="width:auto" data-adv-status="${a.userId}">
-                    <option value="ACTIVE" ${a.status === "ACTIVE" ? "selected" : ""}>ACTIVE</option>
-                    <option value="SUSPENDED" ${a.status === "SUSPENDED" ? "selected" : ""}>SUSPENDED</option>
-                    <option value="INACTIVE" ${a.status === "INACTIVE" ? "selected" : ""}>INACTIVE</option>
-                  </select>
-                </td>
-                <td class="text-end text-nowrap">
-                  <button class="btn btn-sm btn-outline-primary me-1" data-view-fb="${a.userId}" title="View Feedback">
-                    <i class="bi bi-chat-quote"></i>
-                  </button>
-                  <button class="btn btn-sm btn-outline-danger" data-del-adv="${a.userId}" title="Delete Advisor">
-                    <i class="bi bi-trash3"></i>
-                  </button>
-                </td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="6" class="text-center text-secondary py-4">No advisors found.</td></tr>`;
+    fwPaginateTable(
+      "advisors-tbody",
+      advisors,
+      (a) => {
+        const st = fwGetAdvisorStats(db, a.userId);
+        return `
+          <tr>
+            <td>
+              <div class="fw-bold">${fwEsc(st.fullName)}</div>
+              <div class="small text-secondary">${fwEsc(st.email)}</div>
+            </td>
+            <td>
+              <span class="badge badge-soft-muted">${fwEsc(st.employeeCode)}</span>
+              <div class="small text-secondary mt-1">${fwEsc(st.specialization.replace(/_/g, " "))}</div>
+            </td>
+            <td class="num-tabular">${st.totalAssigned} / ${st.completedCount}</td>
+            <td>
+              ${st.averageRating !== null ? `<span class="fw-bold text-warning"><i class="bi bi-star-fill"></i> ${st.averageRating}</span> <span class="small text-secondary">(${st.feedbackCount})</span>` : `<span class="small text-secondary">N/A</span>`}
+            </td>
+            <td>
+              <select class="form-select form-select-sm" style="width:auto" data-adv-status="${a.userId}">
+                <option value="ACTIVE" ${a.status === "ACTIVE" ? "selected" : ""}>ACTIVE</option>
+                <option value="SUSPENDED" ${a.status === "SUSPENDED" ? "selected" : ""}>SUSPENDED</option>
+                <option value="INACTIVE" ${a.status === "INACTIVE" ? "selected" : ""}>INACTIVE</option>
+              </select>
+            </td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-outline-primary me-1" data-view-fb="${a.userId}" title="View Feedback">
+                <i class="bi bi-chat-quote"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-danger" data-del-adv="${a.userId}" title="Delete Advisor">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 6,
+        emptyHTML: "No advisors found.",
+        afterRender: () => {
+          bindStatusSelects("[data-adv-status]");
+          bindAdvisorActionButtons();
+        },
+      }
+    );
 
     // Users Table
-    document.getElementById("users-tbody").innerHTML = customers.length
-      ? customers
-          .map((u) => {
-            const sc = fwGetLatestScore(db, u.userId);
-            return `
-              <tr>
-                <td>#${u.userId}</td>
-                <td>
-                  <div class="fw-bold">${fwEsc(u.fullName)}</div>
-                  <div class="small text-secondary">${fwEsc(u.email)}</div>
-                </td>
-                <td>${fwEsc(u.phone)}</td>
-                <td>${sc ? `<span class="badge rounded-pill" style="background:${fwScoreColor(sc.score)}22;color:${fwScoreColor(sc.score)}">${sc.score}/100</span>` : `<span class="small text-secondary">—</span>`}</td>
-                <td><span class="badge ${u.status === "ACTIVE" ? "badge-soft-success" : "badge-soft-danger"}">${u.status}</span></td>
-                <td>
-                  <select class="form-select form-select-sm" style="width:auto" data-user-status="${u.userId}">
-                    <option value="ACTIVE" ${u.status === "ACTIVE" ? "selected" : ""}>ACTIVE</option>
-                    <option value="SUSPENDED" ${u.status === "SUSPENDED" ? "selected" : ""}>SUSPENDED</option>
-                    <option value="INACTIVE" ${u.status === "INACTIVE" ? "selected" : ""}>INACTIVE</option>
-                  </select>
-                </td>
-              </tr>`;
-          })
-          .join("")
-      : `<tr><td colspan="6" class="text-center text-secondary py-4">No customers registered.</td></tr>`;
+    fwPaginateTable(
+      "users-tbody",
+      customers,
+      (u) => {
+        const sc = fwGetLatestScore(db, u.userId);
+        return `
+          <tr>
+            <td>#${u.userId}</td>
+            <td>
+              <div class="fw-bold">${fwEsc(u.fullName)}</div>
+              <div class="small text-secondary">${fwEsc(u.email)}</div>
+            </td>
+            <td>${fwEsc(u.phone)}</td>
+            <td>${sc ? `<span class="badge rounded-pill" style="background:${fwScoreColor(sc.score)}22;color:${fwScoreColor(sc.score)}">${sc.score}/100</span>` : `<span class="small text-secondary">—</span>`}</td>
+            <td><span class="badge ${u.status === "ACTIVE" ? "badge-soft-success" : "badge-soft-danger"}">${u.status}</span></td>
+            <td>
+              <select class="form-select form-select-sm" style="width:auto" data-user-status="${u.userId}">
+                <option value="ACTIVE" ${u.status === "ACTIVE" ? "selected" : ""}>ACTIVE</option>
+                <option value="SUSPENDED" ${u.status === "SUSPENDED" ? "selected" : ""}>SUSPENDED</option>
+                <option value="INACTIVE" ${u.status === "INACTIVE" ? "selected" : ""}>INACTIVE</option>
+              </select>
+            </td>
+          </tr>`;
+      },
+      {
+        pageSize: 5,
+        colSpan: 6,
+        emptyHTML: "No customers registered.",
+        afterRender: () => bindStatusSelects("[data-user-status]"),
+      }
+    );
 
     // Notice recipient dropdown
     const nonAdmins = db.users.filter((u) => u.role !== "ADMIN");
@@ -174,93 +278,6 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
 
     renderAuditTable(db);
-
-    // Bind status updates (both users & advisors)
-    document.querySelectorAll("[data-adv-status], [data-user-status]").forEach((sel) => {
-      sel.addEventListener("change", () => {
-        const uid = Number(sel.dataset.advStatus || sel.dataset.userStatus);
-        const live = fwLoadDB();
-        const u = fwGetUser(live, uid);
-        if (!u) return;
-        u.status = sel.value;
-        fwAddAudit(live, adminId, "USER_STATUS_UPDATED", "users", uid);
-        fwSaveDB(live);
-        fwToast(`${u.fullName} status updated to ${u.status}.`, "success");
-        render();
-      });
-    });
-
-    // Bind View Individual Feedback modal
-    document.querySelectorAll("[data-view-fb]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const aid = Number(btn.dataset.viewFb);
-        const live = fwLoadDB();
-        const adv = fwGetUser(live, aid);
-        const stats = fwGetAdvisorStats(live, aid);
-        const feedbacks = live.consultations
-          .filter((c) => c.advisorId === aid && c.feedbackRating !== null)
-          .sort((a, b) => b.consultationId - a.consultationId);
-
-        document.getElementById("adv-fb-title").textContent = `User Feedback — ${adv?.fullName || "Advisor"}`;
-        document.getElementById("adv-fb-sub").textContent =
-          `${stats.employeeCode} · ${stats.specialization} · Average: ${stats.averageRating !== null ? stats.averageRating + "/5" : "N/A"} (${stats.feedbackCount} ratings)`;
-
-        document.getElementById("adv-fb-body").innerHTML = feedbacks.length
-          ? feedbacks
-              .map((c) => {
-                const u = fwGetUser(live, c.userId);
-                const stars = "★".repeat(c.feedbackRating) + "☆".repeat(5 - c.feedbackRating);
-                return `
-                  <div class="consult-card mb-3">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                      <div>
-                        <span class="fw-bold">Consultation #${c.consultationId}</span>
-                        <span class="small text-secondary ms-2">by ${fwEsc(u?.fullName || "Unknown")} (${fwEsc(u?.email || "")})</span>
-                      </div>
-                      <span class="text-warning fw-bold fs-6">${stars} (${c.feedbackRating}/5)</span>
-                    </div>
-                    <p class="small mb-1"><strong>User Comment:</strong> ${fwEsc(c.feedbackComment || "(No comment)")}</p>
-                    <div class="small text-secondary">Completed: ${fwFmtDate(c.completedAt)}</div>
-                  </div>`;
-              })
-              .join("")
-          : `<div class="text-center text-secondary py-5"><i class="bi bi-chat-square fs-2 d-block mb-2"></i>No feedback ratings submitted for this advisor yet.</div>`;
-
-        advFeedbackModal.show();
-      });
-    });
-
-    // Bind FK-safe Permanent Delete Advisor modal
-    document.querySelectorAll("[data-del-adv]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const aid = Number(btn.dataset.delAdv);
-        const live = fwLoadDB();
-        const adv = fwGetUser(live, aid);
-        if (!adv) return;
-
-        pendingDeleteAdvisorId = aid;
-        const unreviewedCount = live.consultations.filter((c) => c.advisorId === aid && c.status === "ACCEPTED" && !c.reviewedAt).length;
-        const protectedCount = live.consultations.filter(
-          (c) => c.advisorId === aid && (c.reviewedAt !== null || c.status === "COMPLETED")
-        ).length;
-
-        document.getElementById("del-adv-summary").innerHTML =
-          `Delete advisor <strong>${fwEsc(adv.fullName)}</strong> (<code>${fwEsc(adv.email)}</code>)? Unreviewed accepted requests to reopen: <strong>${unreviewedCount}</strong>.`;
-
-        const protWrap = document.getElementById("del-adv-protected-wrap");
-        const forceCheck = document.getElementById("del-adv-force-check");
-        forceCheck.checked = false;
-
-        if (protectedCount > 0) {
-          protWrap.classList.remove("d-none");
-          document.getElementById("del-adv-protected-msg").innerHTML =
-            `This advisor has <strong>${protectedCount}</strong> reviewed/completed consultation(s). Check the box below to force-delete that history as well.`;
-        } else {
-          protWrap.classList.add("d-none");
-        }
-        deleteAdvisorModal.show();
-      });
-    });
 
     if (window.AOS) AOS.refreshHard();
   }
@@ -377,7 +394,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Audit search
-  document.getElementById("audit-search").addEventListener("input", () => renderAuditTable(fwLoadDB()));
+  document.getElementById("audit-search").addEventListener("input", () => {
+    fwResetPage("audit-tbody");
+    renderAuditTable(fwLoadDB());
+  });
 
   // Reset demo data
   document.getElementById("admin-reset-btn").addEventListener("click", () => {

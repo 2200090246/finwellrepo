@@ -54,30 +54,27 @@ document.addEventListener("DOMContentLoaded", () => {
       .sort((a, b) => b.calculatedAt.localeCompare(a.calculatedAt) || b.scoreId - a.scoreId);
 
     document.getElementById("history-count").textContent = `${history.length} snapshot(s)`;
-    const tbody = document.getElementById("score-history-tbody");
-
-    if (!history.length) {
-      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-secondary py-4">No score snapshots yet.</td></tr>`;
-    } else {
-      tbody.innerHTML = history
-        .map((s) => {
-          const comps = db.scoreComponents.filter((c) => c.scoreId === s.scoreId);
-          const getComp = (name) => comps.find((c) => c.component === name)?.componentScore ?? "—";
-          const col = fwScoreColor(s.score);
-          return `
-            <tr>
-              <td class="fw-semibold">#${s.scoreId}</td>
-              <td>${fwFmtDate(s.calculatedAt)}</td>
-              <td class="fw-bold num-tabular" style="color:${col}">${s.score} / 100</td>
-              <td><span class="badge rounded-pill" style="background:${col}22;color:${col}">${fwScoreBand(s.score)}</span></td>
-              <td class="num-tabular">${getComp("BUDGETING")}</td>
-              <td class="num-tabular">${getComp("DEBT_MANAGEMENT")}</td>
-              <td class="num-tabular">${getComp("INSURANCE_COVER")}</td>
-              <td class="num-tabular">${getComp("GOAL_PROGRESS")}</td>
-            </tr>`;
-        })
-        .join("");
-    }
+    fwPaginateTable(
+      "score-history-tbody",
+      history,
+      (s) => {
+        const comps = db.scoreComponents.filter((c) => c.scoreId === s.scoreId);
+        const getComp = (name) => comps.find((c) => c.component === name)?.componentScore ?? "—";
+        const col = fwScoreColor(s.score);
+        return `
+          <tr>
+            <td class="fw-semibold">#${s.scoreId}</td>
+            <td>${fwFmtDate(s.calculatedAt)}</td>
+            <td class="fw-bold num-tabular" style="color:${col}">${s.score} / 100</td>
+            <td><span class="badge rounded-pill" style="background:${col}22;color:${col}">${fwScoreBand(s.score)}</span></td>
+            <td class="num-tabular">${getComp("BUDGETING")}</td>
+            <td class="num-tabular">${getComp("DEBT_MANAGEMENT")}</td>
+            <td class="num-tabular">${getComp("INSURANCE_COVER")}</td>
+            <td class="num-tabular">${getComp("GOAL_PROGRESS")}</td>
+          </tr>`;
+      },
+      { pageSize: 5, colSpan: 8, emptyHTML: "No score snapshots yet." }
+    );
 
     if (window.AOS) AOS.refreshHard();
   }

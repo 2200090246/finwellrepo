@@ -593,6 +593,103 @@ function fwBuildDashboardHTML(db, userId) {
     </div>`;
 }
 
+const FW_PAGE_STATE = {};
+
+function fwResetPage(tbodyId) {
+  FW_PAGE_STATE[tbodyId] = 1;
+}
+
+function fwPaginateTable(tbodyId, items, renderRowFn, opts = {}) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+
+  const pageSize = opts.pageSize || 5;
+  const colSpan = opts.colSpan || 6;
+  const emptyHTML = opts.emptyHTML || "No records found.";
+  const afterRender = typeof opts.afterRender === "function" ? opts.afterRender : null;
+
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  let page = FW_PAGE_STATE[tbodyId] || 1;
+  if (page > totalPages) page = totalPages;
+  if (page < 1) page = 1;
+  FW_PAGE_STATE[tbodyId] = page;
+
+  if (total === 0) {
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center text-secondary py-4">${emptyHTML}</td></tr>`;
+  } else {
+    const startIdx = (page - 1) * pageSize;
+    const slice = items.slice(startIdx, startIdx + pageSize);
+    tbody.innerHTML = slice.map(renderRowFn).join("");
+  }
+
+  if (afterRender) afterRender();
+
+  // Attach/update pagination bar right after .table-responsive wrapper (or table)
+  const tableEl = tbody.closest(".table-responsive") || tbody.closest("table");
+  if (!tableEl || !tableEl.parentNode) return;
+
+  let pager = tableEl.parentNode.querySelector(`[data-pager-for="${tbodyId}"]`);
+  if (total <= pageSize) {
+    if (pager) pager.remove();
+    return;
+  }
+  if (!pager) {
+    pager = document.createElement("div");
+    pager.className = "fw-pager";
+    pager.dataset.pagerFor = tbodyId;
+    tableEl.insertAdjacentElement("afterend", pager);
+  }
+
+  const startNum = (page - 1) * pageSize + 1;
+  const endNum = Math.min(total, page * pageSize);
+
+  // Build compact page button list with ellipses if needed
+  const pages = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pages.push(i);
+  } else {
+    pages.push(1);
+    if (page > 3) pages.push("...");
+    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
+    if (page < totalPages - 2) pages.push("...");
+    pages.push(totalPages);
+  }
+
+  pager.innerHTML = `
+    <div class="fw-pager-info small text-secondary num-tabular">
+      Showing <strong>${startNum}–${endNum}</strong> of <strong>${total}</strong>
+    </div>
+    <nav aria-label="Table pagination">
+      <ul class="pagination pagination-sm mb-0 fw-pagination">
+        <li class="page-item ${page === 1 ? "disabled" : ""}">
+          <button type="button" class="page-link" data-fw-page="${page - 1}" aria-label="Previous">&laquo; Prev</button>
+        </li>
+        ${pages
+          .map((p) =>
+            p === "..."
+              ? `<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`
+              : `<li class="page-item ${p === page ? "active" : ""}">
+                   <button type="button" class="page-link" data-fw-page="${p}">${p}</button>
+                 </li>`
+          )
+          .join("")}
+        <li class="page-item ${page === totalPages ? "disabled" : ""}">
+          <button type="button" class="page-link" data-fw-page="${page + 1}" aria-label="Next">Next &raquo;</button>
+        </li>
+      </ul>
+    </nav>`;
+
+  pager.querySelectorAll("[data-fw-page]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetPage = Number(btn.dataset.fwPage);
+      if (targetPage < 1 || targetPage > totalPages || targetPage === page) return;
+      FW_PAGE_STATE[tbodyId] = targetPage;
+      fwPaginateTable(tbodyId, items, renderRowFn, opts);
+    });
+  });
+}
+
 function fwAnimateDashboardMetrics(root = document) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
