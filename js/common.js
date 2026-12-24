@@ -66,7 +66,7 @@ function fwGetActiveUser() {
 
 // Immediate auth gate for all protected pages (prevents any flash before redirect)
 (function fwImmediateAuthGate() {
-  const publicPages = new Set(["", "index.html", "login.html"]);
+  const publicPages = new Set(["", "index.html", "login.html", "terms.html"]);
   const page = fwCurrentPageName();
   if (!publicPages.has(page)) {
     const active = fwGetActiveUser();
