@@ -1,0 +1,105 @@
+.err-bg {
+  min-height: 100vh;
+  background: linear-gradient(125deg, #0f172a 0%, #134e4a 55%, #0f172a 100%);
+  background-size: 200% 200%;
+  animation: gradientShift 14s ease infinite;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow-x: clip;
+}
+
+.err-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.32;
+  pointer-events: none;
+  z-index: 0;
+}
+.err-orb.one { width: 320px; height: 320px; background: #14b8a6; top: -70px; right: 6%; }
+.err-orb.two { width: 260px; height: 260px; background: #6366f1; bottom: -70px; left: 4%; }
+
+.err-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 100px 16px 48px;
+  position: relative;
+  z-index: 1;
+}
+
+.err-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 22px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35);
+  padding: 44px 36px;
+  max-width: 600px;
+  width: 100%;
+  text-align: center;
+}
+
+.err-code {
+  font-size: clamp(4.2rem, 15vw, 6.8rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  background: linear-gradient(135deg, #0f172a 0%, #0d9488 60%, #14b8a6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.err-icon-ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--fw-teal-soft);
+  color: var(--fw-teal-dark);
+  display: inline-grid;
+  place-items: center;
+  font-size: 2rem;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 24px rgba(13, 148, 136, 0.22);
+}
+
+.err-path-pill {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid var(--fw-border);
+  color: #334155;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+.err-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 575.98px) {
+  .err-main {
+    padding: 86px 12px 32px;
+  }
+  .err-card {
+    padding: 30px 20px;
+    border-radius: 18px;
+  }
+  .err-actions {
+    flex-direction: column;
+  }
+  .err-actions .btn {
+    width: 100%;
+  }
+}
